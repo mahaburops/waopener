@@ -87,7 +87,15 @@
     }
     .send-btn:hover { background:var(--accent-hover); transform:translateY(-1px); }
     .send-btn:active { transform:translateY(0); }
-    .send-btn:disabled { cursor:not-allowed; opacity:.45; box-shadow:none; }
+    .send-btn:disabled { cursor:not-allowed; opacity:.65; box-shadow:none; }
+    .send-btn.is-loading { cursor:wait; opacity:1; transform:none; }
+    .send-btn.is-loading:hover { background:var(--accent); transform:none; }
+    .send-btn .spinner {
+      width:18px; height:18px; flex:none; border:2px solid rgba(6,43,22,.28);
+      border-top-color:#062b16; border-radius:50%; animation:button-spin .7s linear infinite;
+    }
+    @keyframes button-spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion:reduce) { .send-btn .spinner { animation-duration:1.8s; } }
     .recent { margin-top:24px; padding-top:20px; border-top:1px solid var(--border); }
     .recent-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:11px; }
     .recent-title { color:var(--muted); font-size:12px; font-weight:750; letter-spacing:.7px; text-transform:uppercase; }
@@ -110,7 +118,22 @@
     <section class="card" aria-labelledby="title">
       <div class="card-top">
         <div class="brand-icon" aria-hidden="true">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20l1.2-4.8A8.4 8.4 0 1 1 20.5 11.5Z"/><path d="M8.5 8.2c.2-.5.5-.5.8-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4-.1.6l-.5.6c-.2.2-.2.4 0 .6.5.9 1.2 1.5 2.1 2 .2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.5.7c.3.1.4.3.4.5 0 .4-.2 1.1-.7 1.5-.5.4-1.1.6-1.8.5-1-.1-2.4-.7-3.8-1.9-1.1-.9-1.9-2.1-2.2-3.1-.3-.9-.1-1.6.2-2.1Z"/></svg>
+        <svg width="34" height="34" viewBox="0 0 24 24"
+     xmlns="http://www.w3.org/2000/svg"
+     fill="none">
+
+  <path
+    d="M20.5 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20l1.2-4.8A8.4 8.4 0 1 1 20.5 11.5Z"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="1.8"
+    stroke-linejoin="round"/>
+
+  <path
+    d="M8.5 8.2c.2-.5.5-.5.8-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4-.1.6l-.5.6c-.2.2-.2.4 0 .6.5.9 1.2 1.5 2.1 2 .2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.5.7c.3.1.4.3.4.5 0 .4-.2 1.1-.7 1.5-.5.4-1.1.6-1.8.5-1-.1-2.4-.7-3.8-1.9-1.1-.9-1.9-2.1-2.2-3.1-.3-.9-.1-1.6.2-2.1Z"
+    fill="#FFFFFF"/>
+
+</svg>
         </div>
         <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
           <svg id="themeIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4"/></svg>
@@ -153,6 +176,7 @@
     const themeIcon = document.getElementById('themeIcon');
     const HISTORY_KEY = 'wa-opener-history-v1';
     const THEME_KEY = 'wa-opener-theme-v1';
+    const DEFAULT_MESSAGE = 'Hi';
 
     function cleanDigits(value) { return value.replace(/\D/g, '').slice(0, 11); }
     function isValidNumber(digits) { return /^01\d{9}$/.test(digits); }
@@ -170,7 +194,8 @@
     }
     function saveHistory(number) {
       const next = [number, ...getHistory().filter(item => item !== number)].slice(0, 5);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); }
+      catch (error) { console.warn('History could not be saved:', error); }
       renderHistory();
     }
     function renderHistory() {
@@ -196,15 +221,45 @@
         ? '<path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/>'
         : '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4"/>';
       document.querySelector('meta[name="theme-color"]').content = isDark ? '#0b1220' : '#f1f6f4';
-      localStorage.setItem(THEME_KEY, theme);
+      try { localStorage.setItem(THEME_KEY, theme); }
+      catch (error) { console.warn('Theme preference could not be saved:', error); }
     }
+    function restoreSendButton() {
+      sendBtn.dataset.loading = 'false';
+      input.disabled = false;
+      sendBtn.classList.remove('is-loading');
+      sendBtn.removeAttribute('aria-busy');
+      sendBtn.innerHTML = 'Open WhatsApp <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>';
+      sendBtn.disabled = !isValidNumber(cleanDigits(input.value));
+    }
+
     input.addEventListener('input', updateInput);
+
+    // When the user returns from WhatsApp with the browser Back button,
+    // browsers may restore this page from the back-forward cache (bfcache).
+    // Reset the temporary loading/disabled state while keeping the number.
+    window.addEventListener('pageshow', () => {
+      restoreSendButton();
+      updateInput();
+    });
+
     form.addEventListener('submit', event => {
       event.preventDefault();
       const digits = cleanDigits(input.value);
       if (!isValidNumber(digits)) {
         hint.textContent = 'Please enter a valid 11-digit number starting with 01.'; hint.classList.add('error'); input.focus(); return;
       }
+      // Prevent duplicate submissions and show visible processing feedback.
+      if (sendBtn.dataset.loading === 'true') return;
+      sendBtn.dataset.loading = 'true';
+      sendBtn.disabled = true;
+      input.disabled = true;
+      sendBtn.classList.add('is-loading');
+      sendBtn.setAttribute('aria-busy', 'true');
+      sendBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Opening WhatsApp...</span>';
+      hint.classList.remove('error');
+      hint.textContent = 'Please wait while WhatsApp is opening.';
+
       const fullNumber = `88${digits}`;
       saveHistory(fullNumber);
       // Phones use WhatsApp's universal link (opens the app when installed).
@@ -212,14 +267,36 @@
       const isMobile = /Android|iPhone|iPad|iPod|Mobile|IEMobile|Opera Mini/i.test(navigator.userAgent)
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const whatsappUrl = isMobile
-        ? `https://wa.me/${fullNumber}`
-        : `https://web.whatsapp.com/send?phone=${fullNumber}`;
-      window.location.href = whatsappUrl;
+        ? `https://wa.me/${fullNumber}?text=${encodeURIComponent(DEFAULT_MESSAGE)}`
+        : `https://web.whatsapp.com/send?phone=${fullNumber}&text=${encodeURIComponent(DEFAULT_MESSAGE)}`;
+
+      // If navigation is blocked or fails to leave this page, restore the button.
+      const recoveryTimer = window.setTimeout(() => {
+        restoreSendButton();
+        hint.textContent = 'WhatsApp did not open. Please try again.';
+        hint.classList.add('error');
+      }, 12000);
+
+      try {
+        window.location.assign(whatsappUrl);
+      } catch (error) {
+        window.clearTimeout(recoveryTimer);
+        restoreSendButton();
+        hint.textContent = 'Could not open WhatsApp. Please try again.';
+        hint.classList.add('error');
+        console.error('WhatsApp navigation failed:', error);
+      }
     });
     themeToggle.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-    document.getElementById('clearBtn').addEventListener('click', () => { localStorage.removeItem(HISTORY_KEY); renderHistory(); });
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(HISTORY_KEY); }
+      catch (error) { console.warn('History could not be cleared:', error); }
+      renderHistory();
+    });
 
-    const savedTheme = localStorage.getItem(THEME_KEY);
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem(THEME_KEY); }
+    catch (error) { console.warn('Theme preference could not be read:', error); }
     const preferredTheme = savedTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     applyTheme(preferredTheme);
     renderHistory();
