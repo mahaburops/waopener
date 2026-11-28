@@ -233,12 +233,46 @@
       sendBtn.disabled = !isValidNumber(cleanDigits(input.value));
     }
 
-    input.addEventListener('input', updateInput);
+    // Browsers cannot verify that the WhatsApp app itself opened. We can,
+    // however, detect whether this page was backgrounded/navigated away from.
+    // Show a fallback error only if the page never left the foreground.
+    let whatsappNavigationPending = false;
+    let whatsappNavigationTimer = null;
+    let whatsappPageWasLeft = false;
 
-    // When the user returns from WhatsApp with the browser Back button,
-    // browsers may restore this page from the back-forward cache (bfcache).
-    // Reset the temporary loading/disabled state while keeping the number.
+    function clearWhatsAppNavigationTimer() {
+      if (whatsappNavigationTimer !== null) {
+        window.clearTimeout(whatsappNavigationTimer);
+        whatsappNavigationTimer = null;
+      }
+    }
+
+    function finishWhatsAppNavigation() {
+      if (!whatsappNavigationPending) return;
+      whatsappNavigationPending = false;
+      clearWhatsAppNavigationTimer();
+      restoreSendButton();
+      hint.classList.remove('error');
+      hint.textContent = 'Number looks ready. Open the WhatsApp chat.';
+    }
+
+    function markWhatsAppNavigationAway() {
+      if (!whatsappNavigationPending) return;
+      whatsappPageWasLeft = true;
+      finishWhatsAppNavigation();
+    }
+
+    input.addEventListener('input', updateInput);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) markWhatsAppNavigationAway();
+      else finishWhatsAppNavigation();
+    });
+    window.addEventListener('pagehide', markWhatsAppNavigationAway);
+    window.addEventListener('focus', finishWhatsAppNavigation);
+
+    // Restore the form when the browser returns from WhatsApp (including bfcache).
     window.addEventListener('pageshow', () => {
+      finishWhatsAppNavigation();
       restoreSendButton();
       updateInput();
     });
@@ -270,17 +304,31 @@
         ? `https://wa.me/${fullNumber}?text=${encodeURIComponent(DEFAULT_MESSAGE)}`
         : `https://web.whatsapp.com/send?phone=${fullNumber}&text=${encodeURIComponent(DEFAULT_MESSAGE)}`;
 
-      // If navigation is blocked or fails to leave this page, restore the button.
-      const recoveryTimer = window.setTimeout(() => {
+      // Only a synchronous navigation exception is a known failure.
+      // There is no reliable browser API to detect whether WhatsApp opened.
+      whatsappNavigationPending = true;
+      whatsappPageWasLeft = false;
+      clearWhatsAppNavigationTimer();
+      // If the browser stays on this page in the foreground, assume the
+      // launch did not happen and show a retry message. Leaving the page or
+      // switching to WhatsApp cancels this fallback, avoiding false errors.
+      whatsappNavigationTimer = window.setTimeout(() => {
+        whatsappNavigationTimer = null;
+        if (!whatsappNavigationPending) return;
+        if (document.hidden || whatsappPageWasLeft) {
+          finishWhatsAppNavigation();
+          return;
+        }
+        whatsappNavigationPending = false;
         restoreSendButton();
         hint.textContent = 'WhatsApp did not open. Please try again.';
         hint.classList.add('error');
       }, 12000);
-
       try {
         window.location.assign(whatsappUrl);
       } catch (error) {
-        window.clearTimeout(recoveryTimer);
+        whatsappNavigationPending = false;
+        clearWhatsAppNavigationTimer();
         restoreSendButton();
         hint.textContent = 'Could not open WhatsApp. Please try again.';
         hint.classList.add('error');

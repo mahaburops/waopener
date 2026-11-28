@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wa-chat-opener-shell-v2';
+const CACHE_NAME = 'wa-chat-opener-shell-v4';
 const APP_FILES = [
   './',
   './index.html',
